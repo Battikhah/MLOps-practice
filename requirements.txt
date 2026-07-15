@@ -1,0 +1,10 @@
+# Data
+pandas
+
+# ML
+scikit-learn
+torch
+
+# Tracking
+MLflow
+PyYAML

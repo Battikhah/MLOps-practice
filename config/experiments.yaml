@@ -1,0 +1,30 @@
+# Values under base are shared by every trial, so experiment files do not duplicate infrastructure settings.
+base:
+  seed: 42
+  device: mps
+  batch_size: 256
+  epochs: 25
+  dropout: 0.1
+  data:
+    raw_data_dir: data/raw
+    file_pattern: yellow_tripdata_2026-*.parquet
+    start: "2026-01-01"
+    end: "2026-04-01"
+    train_fraction: 0.7
+    validation_fraction: 0.15
+  mlflow:
+    tracking_db: mlflow.db
+    experiment_name: taxi-demand-pytorch
+    registered_model_name: taxi-demand-regressor
+
+# Grid search runs every combination: two learning rates x two architectures = four trials.
+method: grid
+parameters:
+  learning_rate:
+    values: [0.002, 0.001, 0.0005, 0.0001, 0.00005]
+  hidden_sizes:
+    values:
+      - [64, 32]
+      - [128, 64]
+      - [256, 128]
+      - [512, 256]
