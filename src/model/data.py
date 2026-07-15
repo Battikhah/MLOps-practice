@@ -27,13 +27,15 @@ FEATURE_NAMES = (
 
 @dataclass
 class DatasetSplits:
-    """Hold normalized datasets plus test-set baseline metrics used for model approval."""
+    """Hold normalized splits and the training-only metadata needed to reproduce them."""
 
     train: TensorDataset
     validation: TensorDataset
     test: TensorDataset
     baseline_mae: float
     baseline_rmse: float
+    preprocessor: dict[str, list[str] | list[float]]
+    split_metadata: dict[str, int | str]
 
 
 def load_feature_splits(config: dict, project_root: Path) -> DatasetSplits:
@@ -87,12 +89,29 @@ def load_feature_splits(config: dict, project_root: Path) -> DatasetSplits:
     baseline_errors = test["target"] - test["demand_24h_ago"]
     baseline_mae = float(baseline_errors.abs().mean())
     baseline_rmse = float(np.sqrt(np.mean(baseline_errors**2)))
+    split_frames = {"train": train, "validation": validation, "test": test}
+    split_metadata = {
+        f"{name}_rows": len(frame)
+        for name, frame in split_frames.items()
+    } | {
+        f"{name}_{boundary}_date": frame["hour_timestamp"].agg(aggregation).isoformat()
+        for name, frame in split_frames.items()
+        for boundary, aggregation in (("start", "min"), ("end", "max"))
+    }
+    # The logged values are ordered exactly as the tensors passed to the model.
+    preprocessor = {
+        "feature_names": list(FEATURE_NAMES),
+        "mean": [float(mean[name]) for name in FEATURE_NAMES],
+        "std": [float(std[name]) for name in FEATURE_NAMES],
+    }
     return DatasetSplits(
         train=_to_dataset(train, mean, std),
         validation=_to_dataset(validation, mean, std),
         test=_to_dataset(test, mean, std),
         baseline_mae=baseline_mae,
         baseline_rmse=baseline_rmse,
+        preprocessor=preprocessor,
+        split_metadata=split_metadata,
     )
 
 
