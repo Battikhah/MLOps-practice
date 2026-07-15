@@ -3,8 +3,9 @@ base:
   seed: 42
   device: mps
   batch_size: 256
-  epochs: 25
+  epochs: 5
   dropout: 0.1
+  weight_decay: 0.0
   data:
     raw_data_dir: data/raw
     file_pattern: yellow_tripdata_2026-*.parquet

@@ -8,6 +8,7 @@ from itertools import product
 import json
 import random
 from pathlib import Path
+import time
 
 import mlflow
 import mlflow.pytorch
@@ -111,21 +112,39 @@ def run_experiment(config: dict) -> dict[str, float]:
     test_loader = DataLoader(splits.test, batch_size=config["batch_size"])
     device = torch.device(config["device"])
     model = DemandRegressor(len(FEATURE_NAMES), config["hidden_sizes"], config["dropout"]).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
-    loss_fn = nn.MSELoss()
+    optimizer = torch.optim.Adam(
+        model.parameters(),
+        lr=config["learning_rate"],
+        weight_decay=config["weight_decay"],
+    )
+    loss_fn = nn.HuberLoss()
 
     with mlflow.start_run(run_name=config["run_name"]) as run:
         mlflow.log_params({
             "learning_rate": config["learning_rate"], "batch_size": config["batch_size"], "epochs": config["epochs"],
             "dropout": config["dropout"], "hidden_size": " -> ".join(map(str, config["hidden_sizes"])), "optimizer": "adam",
+            "weight_decay": config["weight_decay"], "seed": config["seed"],
         })
+        best_epoch, best_validation_loss = 0, float("inf")
+        training_start = time.perf_counter()
         for epoch in range(1, config["epochs"] + 1):
             train_loss = train_epoch(model, train_loader, optimizer, loss_fn, device)
             validation = evaluate(model, validation_loader, loss_fn, device)
             mlflow.log_metrics({"train_loss": train_loss, "validation_loss": validation["loss"], "validation_mae": validation["mae"]}, step=epoch)
+            # Validation loss selects the best epoch without using the held-out test split.
+            if validation["loss"] < best_validation_loss:
+                best_epoch, best_validation_loss = epoch, validation["loss"]
+        training_duration_seconds = time.perf_counter() - training_start
 
         test = evaluate(model, test_loader, loss_fn, device)
-        results = {"baseline_mae": splits.baseline_mae, "test_mae": test["mae"], "test_rmse": test["rmse"]}
+        results = {
+            "baseline_mae": splits.baseline_mae,
+            "baseline_rmse": splits.baseline_rmse,
+            "test_mae": test["mae"],
+            "test_rmse": test["rmse"],
+            "best_epoch": best_epoch,
+            "training_duration_seconds": training_duration_seconds,
+        }
         mlflow.log_metrics(results)
         mlflow.log_dict(config, "config/config.json")
         mlflow.log_dict({"features": FEATURE_NAMES}, "features.json")
