@@ -3,14 +3,13 @@ base:
   seed: 42
   device: mps
   batch_size: 256
-  epochs: 5
-  dropout: 0.1
+  epochs: 25
   weight_decay: 0.0
   data:
     raw_data_dir: data/raw
     file_pattern: yellow_tripdata_2026-*.parquet
     start: "2026-01-01"
-    end: "2026-04-01"
+    end: "2026-06-01"
     train_fraction: 0.7
     validation_fraction: 0.15
   mlflow:
@@ -18,11 +17,13 @@ base:
     experiment_name: taxi-demand-pytorch
     registered_model_name: taxi-demand-regressor
 
-# Grid search runs every combination: two learning rates x two architectures = four trials.
+# Grid search runs every combination: 5 learning rates x 4 architectures = 20 trials.
 method: grid
 parameters:
   learning_rate:
-    values: [0.002, 0.001, 0.0005, 0.0001, 0.00005]
+    values: [0.002, 0.001, 0.0005, 0.0001]
+  dropout:
+    values: [0.001, 0.01, 0.01, 0.2]
   hidden_sizes:
     values:
       - [64, 32]
